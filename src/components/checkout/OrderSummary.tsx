@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { PromoTooltip } from "@/components/cart/PromoTooltip";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag, Tag } from "lucide-react";
 import type { CartLineItem } from "@/context/CartContext";
 import { formatLike } from "@/lib/format-like";
 
@@ -15,6 +15,9 @@ type Props = {
   cartShipping: string;
   cartShippingAmount: number;
   cartTax: string;
+  /** Total cart discount (negative formatted amount, e.g. "-$12.00"). */
+  cartDiscount?: string;
+  cartDiscountAmount?: number;
 };
 
 export function OrderSummary({
@@ -25,6 +28,8 @@ export function OrderSummary({
   cartShipping,
   cartShippingAmount,
   cartTax,
+  cartDiscount,
+  cartDiscountAmount = 0,
 }: Props) {
   const t = useTranslations("checkout");
   const tCart = useTranslations("cart");
@@ -109,6 +114,15 @@ export function OrderSummary({
       {/* Totals */}
       <div className="px-6 py-4 border-t border-gray-100 space-y-2">
         <TotalRow label={t("subtotal")} value={cartSubtotal || cartTotal} />
+        {cartDiscountAmount < 0 && cartDiscount && (
+          <div className="flex items-center justify-between text-sm text-green-600">
+            <span className="flex items-center gap-1.5">
+              <Tag size={12} />
+              {tCart("discount")}
+            </span>
+            <span className="font-medium">{cartDiscount}</span>
+          </div>
+        )}
         <TotalRow label={t("shipping")} value={shippingFormatted} />
         <TotalRow label={t("tax")} value={cartTax || t("included")} />
         <div className="pt-2 border-t border-gray-200">

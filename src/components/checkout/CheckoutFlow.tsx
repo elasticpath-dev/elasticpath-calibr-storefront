@@ -71,6 +71,8 @@ export function CheckoutFlow({
     isInitializing,
     cartId,
     refreshCart,
+    cartDiscount,
+    cartDiscountAmount,
   } = useCart();
   const epClient = useEpClientOptional();
   const { addresses, addAddress } = useAccountAddresses();
@@ -505,6 +507,8 @@ export function CheckoutFlow({
         cartShipping={summaryShipping}
         cartShippingAmount={summaryShippingAmount}
         cartTax={cartTax}
+        cartDiscount={cartDiscount}
+        cartDiscountAmount={cartDiscountAmount}
       />
     </div>
   );

@@ -14,7 +14,7 @@ type Props = { lang: string };
 
 export function CheckoutPageContent({ lang }: Props) {
   const t = useTranslations("checkout");
-  const { items, cartTotal, cartTotalAmount, cartSubtotal, cartShipping, cartShippingAmount, cartTax } = useCart();
+  const { items, cartTotal, cartTotalAmount, cartSubtotal, cartShipping, cartShippingAmount, cartTax, cartDiscount, cartDiscountAmount } = useCart();
   const { addresses } = useAccountAddresses();
   const { submitCheckout, isLoading, error } = useCheckout(lang, addresses);
 
@@ -78,6 +78,8 @@ export function CheckoutPageContent({ lang }: Props) {
             cartShipping={cartShipping}
             cartShippingAmount={cartShippingAmount}
             cartTax={cartTax}
+            cartDiscount={cartDiscount}
+            cartDiscountAmount={cartDiscountAmount}
           />
         </div>
       </div>
