@@ -159,6 +159,10 @@ export type TenantConfig = {
      * cart (so payment-dependent promotions/pricing recalculate). Disabled by
      * default. From NEXT_PUBLIC_VALIDATE_CART_ON_PAYMENT_METHOD. */
     validateCartOnPaymentMethod: boolean;
+    /** Load checkout shipping methods + prices from the platform endpoint
+     * POST /v2/carts/:cartId/calculate/shipping instead of the built-in
+     * hardcoded list. From NEXT_PUBLIC_DYNAMIC_SHIPPING_CALCULATION. */
+    dynamicShippingCalculation: boolean;
     /** Enable Point Management (manager-only account area + header balance, all
      * backed by the point-managements Custom API). No calls/UI when off.
      * Disabled by default. From NEXT_PUBLIC_POINT_MANAGEMENT_ENABLED. */
@@ -315,6 +319,8 @@ export type ClientTenantConfig = {
   bookingRefEnabled: boolean;
   /** See features.validateCartOnPaymentMethod. */
   validateCartOnPaymentMethod: boolean;
+  /** See features.dynamicShippingCalculation. */
+  dynamicShippingCalculation: boolean;
   /** Enable Point Management — see features.pointManagementEnabled. */
   pointManagementEnabled: boolean;
   /** Hide (vs disable) Add to Cart when there's no price — see features.hideAddToCartWhenNoPrice. */
@@ -389,6 +395,7 @@ export function toClientTenantConfig(config: TenantConfig): ClientTenantConfig {
     // `?? false`: tolerate a config cached (24h) by an older deploy.
     validateCartOnPaymentMethod:
       config.features.validateCartOnPaymentMethod ?? false,
+    dynamicShippingCalculation: config.features.dynamicShippingCalculation ?? false,
     pointManagementEnabled: config.features.pointManagementEnabled,
     hideAddToCartWhenNoPrice: config.features.hideAddToCartWhenNoPrice,
     loginToSeePrice: config.features.loginToSeePrice,
@@ -640,6 +647,7 @@ export function buildTenantConfigFromEnv(): TenantConfig {
       bookingRefEnabled: e.NEXT_PUBLIC_BOOKING_REF_ENABLED === "true",
       validateCartOnPaymentMethod:
         e.NEXT_PUBLIC_VALIDATE_CART_ON_PAYMENT_METHOD === "true",
+      dynamicShippingCalculation: e.NEXT_PUBLIC_DYNAMIC_SHIPPING_CALCULATION === "true",
       pointManagementEnabled:
         e.NEXT_PUBLIC_POINT_MANAGEMENT_ENABLED === "true",
       hideAddToCartWhenNoPrice:
@@ -860,6 +868,9 @@ function normalizeTenantConfig(raw: Record<string, unknown>): TenantConfig {
       validateCartOnPaymentMethod:
         r.features?.validateCartOnPaymentMethod ??
         defaults.features.validateCartOnPaymentMethod,
+      dynamicShippingCalculation:
+        r.features?.dynamicShippingCalculation ??
+        defaults.features.dynamicShippingCalculation,
       pointManagementEnabled:
         r.features?.pointManagementEnabled ??
         defaults.features.pointManagementEnabled,

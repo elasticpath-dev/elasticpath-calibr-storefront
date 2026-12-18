@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 
 // Shipping methods available for selection when creating a shipment.
 // Matches the Standard / Expedited / Overnight options shown in the design.
+// Used when features.dynamicShippingCalculation is off (otherwise the client calls
+// the platform's /v2/carts/:cartId/calculate/shipping — see cart-shipping.ts).
 const METHODS = {
   standard: {
     shipping_method: "Standard Shipping",
