@@ -363,10 +363,18 @@ export function toClientTenantConfig(config: TenantConfig): ClientTenantConfig {
     multiLocation: config.inventory.multiLocation,
     excludedLocations: config.inventory.excludedLocations,
     defaultLocation: config.inventory.defaultLocation,
+    // `fulfilment` may be missing on a tenant config cached (unstable_cache,
+    // 24h) by an older deploy, so never assume its fields exist.
     fulfilment: {
-      ...config.inventory.fulfilment,
       enabled:
-        config.inventory.multiLocation && config.inventory.fulfilment.enabled,
+        config.inventory.multiLocation &&
+        !!config.inventory.fulfilment?.enabled,
+      homeDeliveryLocation:
+        config.inventory.fulfilment?.homeDeliveryLocation ?? "",
+      storeCollectionLocations:
+        config.inventory.fulfilment?.storeCollectionLocations ?? [],
+      storeCollectionInStockOnly:
+        config.inventory.fulfilment?.storeCollectionInStockOnly ?? false,
     },
     marketingMode: config.features.marketingMode,
     bookingRefEnabled: config.features.bookingRefEnabled,
