@@ -87,6 +87,15 @@ export function VariantAddToCart({
     !hasVariations || allSelected ? effectiveProductId : null,
   );
 
+  // Fulfilment-aware label: "Add to cart · Home delivery" / "· <store name>".
+  const fulfilmentLabel = inventory.fulfilment
+    ? inventory.fulfilment.mode === "delivery"
+      ? t("addToCartHome")
+      : inventory.selected
+        ? t("addToCartStore", { store: inventory.selected.name })
+        : undefined
+    : undefined;
+
   function validateRequiredInputs(): boolean {
     if (!productCustomInputs) return true;
     const errors: Record<string, string> = {};
@@ -208,6 +217,7 @@ export function VariantAddToCart({
             missingPrice={missingPrice}
             outOfStock={inventory.outOfStock}
             location={inventory.selectedSlug ?? undefined}
+            label={fulfilmentLabel}
             customInputs={customInputs}
             productFields={
               productCustomInputs

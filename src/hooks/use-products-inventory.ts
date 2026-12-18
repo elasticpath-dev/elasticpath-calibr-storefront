@@ -19,11 +19,15 @@ export function useProductsInventory(productIds: string[]): {
   outOfStockById: Record<string, boolean>;
   isLoading: boolean;
 } {
-  const { multiLocation, defaultLocation } = useTenantConfig();
+  const { multiLocation, defaultLocation, fulfilment } = useTenantConfig();
   const client = useEpClientOptional();
-  const slug = multiLocation
-    ? (readLocationCookie() ?? defaultLocation ?? "")
-    : "";
+  // Fulfilment mode: cards add for home delivery, so gate on its single
+  // location; store collection is chosen on the PDP.
+  const slug = !multiLocation
+    ? ""
+    : fulfilment.enabled && fulfilment.homeDeliveryLocation
+      ? fulfilment.homeDeliveryLocation
+      : (readLocationCookie() ?? defaultLocation ?? "");
 
   // Stable key so the effect only refetches when the actual set of ids changes.
   const idsKey = useMemo(

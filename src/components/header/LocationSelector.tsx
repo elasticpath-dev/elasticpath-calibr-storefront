@@ -19,8 +19,10 @@ import { readLocationCookie, writeLocationCookie } from "@/lib/inventory-locatio
  */
 export function LocationSelector() {
   const t = useTranslations("preferences");
-  const { multiLocation, excludedLocations, defaultLocation } =
+  const { multiLocation: mli, excludedLocations, defaultLocation, fulfilment } =
     useTenantConfig();
+  // Fulfilment mode picks the location on the PDP, so no global location.
+  const multiLocation = mli && !fulfilment.enabled;
   const client = useEpClient();
   const excludedKey = excludedLocations.join(",");
 

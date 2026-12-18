@@ -99,6 +99,21 @@ export type TenantConfig = {
      * From NEXT_PUBLIC_EP_INVENTORIES_DEFAULT_LOCATION. Falls back to the first
      * available location when empty or not found. */
     defaultLocation: string;
+    /** Home delivery vs store collection fulfilment. Only effective when
+     * `multiLocation` is also on. When enabled the PDP offers "Home delivery"
+     * (stock from the single `homeDeliveryLocation`) or "Store collection"
+     * (stock from the chosen store in `storeCollectionLocations`), and
+     * add-to-cart is made against that location. */
+    fulfilment: {
+      enabled: boolean;
+      /** Single location slug backing home delivery. */
+      homeDeliveryLocation: string;
+      /** Location slugs of the stores available for collection. */
+      storeCollectionLocations: string[];
+      /** When true, the PDP lists only collection stores that have stock for
+       * the product, and disables "Store collection" when none do. */
+      storeCollectionInStockOnly: boolean;
+    };
   };
   /** Extra headers attached to every EPCC API request, when non-empty. */
   requestHeaders: {
@@ -282,6 +297,9 @@ export type ClientTenantConfig = {
   excludedLocations: string[];
   /** Default location slug — see TenantConfig.inventory.defaultLocation. */
   defaultLocation: string;
+  /** Home delivery / store collection — see TenantConfig.inventory.fulfilment.
+   * Already gated on multiLocation (enabled is false when multiLocation is off). */
+  fulfilment: TenantConfig["inventory"]["fulfilment"];
   storeName: string;
   brandInk900: string;
   /** Non-transactional marketing mode — see TenantConfig.features.marketingMode.
@@ -345,6 +363,11 @@ export function toClientTenantConfig(config: TenantConfig): ClientTenantConfig {
     multiLocation: config.inventory.multiLocation,
     excludedLocations: config.inventory.excludedLocations,
     defaultLocation: config.inventory.defaultLocation,
+    fulfilment: {
+      ...config.inventory.fulfilment,
+      enabled:
+        config.inventory.multiLocation && config.inventory.fulfilment.enabled,
+    },
     marketingMode: config.features.marketingMode,
     bookingRefEnabled: config.features.bookingRefEnabled,
     pointManagementEnabled: config.features.pointManagementEnabled,
@@ -529,6 +552,19 @@ export function buildTenantConfigFromEnv(): TenantConfig {
         .filter(Boolean),
       defaultLocation:
         e.NEXT_PUBLIC_EP_INVENTORIES_DEFAULT_LOCATION?.trim() ?? "",
+      fulfilment: {
+        enabled: e.NEXT_PUBLIC_EP_FULFILMENT_ENABLED === "true",
+        homeDeliveryLocation:
+          e.NEXT_PUBLIC_EP_HOME_DELIVERY_LOCATION?.trim() ?? "",
+        storeCollectionLocations: (
+          e.NEXT_PUBLIC_EP_STORE_COLLECTION_LOCATIONS ?? ""
+        )
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        storeCollectionInStockOnly:
+          e.NEXT_PUBLIC_EP_STORE_COLLECTION_IN_STOCK_ONLY === "true",
+      },
     },
     requestHeaders: {
       epContextTag: e.NEXT_PUBLIC_EP_CONTEXT_TAG?.trim() ?? "",
@@ -741,6 +777,21 @@ function normalizeTenantConfig(raw: Record<string, unknown>): TenantConfig {
         : defaults.inventory.excludedLocations,
       defaultLocation:
         r.inventory?.defaultLocation ?? defaults.inventory.defaultLocation,
+      fulfilment: {
+        enabled:
+          r.inventory?.fulfilment?.enabled ??
+          defaults.inventory.fulfilment.enabled,
+        homeDeliveryLocation:
+          r.inventory?.fulfilment?.homeDeliveryLocation ??
+          defaults.inventory.fulfilment.homeDeliveryLocation,
+        storeCollectionLocations: r.inventory?.fulfilment
+          ?.storeCollectionLocations?.length
+          ? r.inventory.fulfilment.storeCollectionLocations
+          : defaults.inventory.fulfilment.storeCollectionLocations,
+        storeCollectionInStockOnly:
+          r.inventory?.fulfilment?.storeCollectionInStockOnly ??
+          defaults.inventory.fulfilment.storeCollectionInStockOnly,
+      },
     },
     requestHeaders: {
       epContextTag:

@@ -623,6 +623,13 @@
     "outOfStock": "Rupture de stock",
     "unitsAvailable": "({count} disponibles)",
     "checkOtherLocations": "Voir les autres emplacements",
+    "fulfilmentMethod": "Mode de livraison",
+    "homeDelivery": "Livraison à domicile",
+    "storeCollection": "Retrait en magasin",
+    "chooseStore": "Choisir un magasin",
+    "noStoreStock": "Indisponible au retrait dans tous les magasins",
+    "addToCartHome": "Ajouter au panier · Livraison à domicile",
+    "addToCartStore": "Ajouter au panier · {store}",
     "unitsAvailableBadge": "{count} disponibles"
   },
   "membership": {

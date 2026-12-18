@@ -18,7 +18,7 @@ export function useEpPOPayment(
   savedAddresses: AccountAddressResponse[] = [],
 ) {
   const t = useTranslations("checkout");
-  const { cartId, clearCart, syncItemLocations } = useCart();
+  const { cartId, startNewCartAfterOrder, syncItemLocations } = useCart();
   const { credentials } = useAuth();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -210,14 +210,14 @@ export function useEpPOPayment(
 
         setIsRedirecting(true);
         router.push(`/${lang}/order-confirmation/${orderId}`);
-        await clearCart();
+        await startNewCartAfterOrder();
       } catch (err) {
         setError(err instanceof Error ? err.message : t("paymentFailed"));
       } finally {
         setIsLoading(false);
       }
     },
-    [cartId, clearCart, router, lang, savedAddresses, credentials, t, syncItemLocations],
+    [cartId, startNewCartAfterOrder, router, lang, savedAddresses, credentials, t, syncItemLocations],
   );
 
   return { processPayment, isLoading, isRedirecting, error };

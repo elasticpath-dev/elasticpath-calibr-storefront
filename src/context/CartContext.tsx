@@ -28,6 +28,7 @@ import {
 } from "@epcc-sdk/sdks-shopper";
 import type { Client } from "@hey-api/client-fetch";
 import { createEpClient } from "@/lib/api/ep-client";
+import { replaceCartAfterOrder } from "@/lib/cart-reset";
 import { SHIPPING_CUSTOM_ITEM_SKU_PREFIX } from "@/lib/cart-constants";
 import { useAuth } from "@/context/AuthContext";
 import { useTenantConfig } from "@/context/TenantConfigContext";
@@ -106,6 +107,9 @@ export type CartLineItem = {
   /** custom_inputs.location_name — the multi-location stock location this line
    * was added against (shown on the cart). */
   locationName?: string;
+  /** custom_inputs.fulfilment — "delivery" (home) or "collection" (store
+   * pickup); only set when tenant fulfilment is enabled. */
+  fulfilment?: "delivery" | "collection";
   discounts?: CartItemDiscount[];
   isSubscription?: boolean;
   subscriptionPlanName?: string;
@@ -204,6 +208,9 @@ type CartContextValue = {
    * multi-location inventory is enabled. */
   syncItemLocations: () => Promise<void>;
   clearCart: () => Promise<void>;
+  /** Post-order: create a new cart (account-associated when signed in),
+   * switch to it, and delete the whole previous cart. */
+  startNewCartAfterOrder: () => Promise<void>;
   switchCart: (newCartId: string) => Promise<void>;
   createCart: (name: string) => Promise<string | null>;
   updateCart: (id: string, name: string, description?: string) => Promise<void>;
@@ -368,6 +375,11 @@ function toCartLineItem(
       undefined,
     locationName:
       (raw.custom_inputs?.location_name as string | undefined) || undefined,
+    fulfilment:
+      raw.custom_inputs?.fulfilment === "collection" ||
+      raw.custom_inputs?.fulfilment === "delivery"
+        ? (raw.custom_inputs.fulfilment as "delivery" | "collection")
+        : undefined,
     discounts,
     isSubscription: isSubscription || undefined,
     subscriptionPlanName: subscriptionMeta?.plan_name ?? undefined,
@@ -575,7 +587,7 @@ export function CartProvider({
   fixedCartId?: string;
 }) {
   const { isAuthenticated, hasSession } = useAuth();
-  const { marketingMode, multiLocation } = useTenantConfig();
+  const { marketingMode, multiLocation, fulfilment } = useTenantConfig();
   // Marketing mode: don't create/load a cart (EP calls) until signed in.
   const holdApis = marketingMode && !hasSession;
   const [epClient, setEpClient] = useState<Client | null>(null);
@@ -843,6 +855,33 @@ export function CartProvider({
     }
   }, [epClient, cartId]);
 
+  // Location for lines added without an explicit one (cards, quick add,
+  // bulk, bundles): the single home-delivery location when fulfilment is on,
+  // otherwise the shopper's universal location cookie.
+  const homeDeliveryLocation = fulfilment.enabled
+    ? fulfilment.homeDeliveryLocation
+    : "";
+  const defaultLineLocation = useCallback((): string | null => {
+    if (!multiLocation) return null;
+    if (homeDeliveryLocation) return homeDeliveryLocation;
+    return readLocationCookie();
+  }, [multiLocation, homeDeliveryLocation]);
+
+  // custom_inputs.fulfilment for a line, derived from its location: the home
+  // delivery location → "delivery", a collection store → "collection".
+  const storeLocationsKey = fulfilment.storeCollectionLocations.join(",");
+  const fulfilmentInput = useCallback(
+    (slug: string | null | undefined): { fulfilment?: string } => {
+      if (!fulfilment.enabled || !slug) return {};
+      if (slug === homeDeliveryLocation) return { fulfilment: "delivery" };
+      if (storeLocationsKey.split(",").includes(slug))
+        return { fulfilment: "collection" };
+      return {};
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fulfilment.enabled, homeDeliveryLocation, storeLocationsKey],
+  );
+
   // Resolve a location slug to its display name (memoized/cached fetch) so
   // add-to-cart can stamp `custom_inputs.location_name` alongside `location`.
   const resolveLocationName = useCallback(
@@ -941,12 +980,13 @@ export function CartProvider({
           // (PDP page-local) location, else the universal cookie selection —
           // and record the location's name in custom_inputs.location_name.
           const resolvedLocation =
-            location ?? (multiLocation ? readLocationCookie() : null);
+            location ?? defaultLineLocation();
           if (resolvedLocation) {
             body.data.location = resolvedLocation;
             ci.location = resolvedLocation;
             const locationName = await resolveLocationName(resolvedLocation);
             if (locationName) ci.location_name = locationName;
+            Object.assign(ci, fulfilmentInput(resolvedLocation));
           }
           if (Object.keys(ci).length > 0) {
             body.data.custom_inputs = ci;
@@ -974,7 +1014,7 @@ export function CartProvider({
         setIsLoading(false);
       }
     },
-    [epClient, cartId, loadItems, multiLocation, resolveLocationName],
+    [epClient, cartId, loadItems, defaultLineLocation, resolveLocationName, fulfilmentInput],
   );
 
   const addItems = useCallback(
@@ -992,7 +1032,7 @@ export function CartProvider({
           promotionSuggestionsRef.current?.map((s) => s.promotion_id) ?? [],
         );
         // All items share the universal cookie location; resolve its name once.
-        const location = multiLocation ? readLocationCookie() : null;
+        const location = defaultLineLocation();
         const locationName = location
           ? await resolveLocationName(location)
           : null;
@@ -1007,6 +1047,7 @@ export function CartProvider({
                 item.location = location;
                 ci.location = location;
                 if (locationName) ci.location_name = locationName;
+                Object.assign(ci, fulfilmentInput(location));
               }
               if (Object.keys(ci).length > 0) item.custom_inputs = ci;
               return item;
@@ -1028,7 +1069,7 @@ export function CartProvider({
         setIsLoading(false);
       }
     },
-    [epClient, cartId, loadItems, multiLocation, resolveLocationName],
+    [epClient, cartId, loadItems, defaultLineLocation, resolveLocationName, fulfilmentInput],
   );
 
   const addItemsBySku = useCallback(
@@ -1041,7 +1082,7 @@ export function CartProvider({
       }
       setIsLoading(true);
       try {
-        const location = multiLocation ? readLocationCookie() : null;
+        const location = defaultLineLocation();
         const locationName = location
           ? await resolveLocationName(location)
           : null;
@@ -1056,6 +1097,7 @@ export function CartProvider({
                 item.custom_inputs = {
                   location,
                   ...(locationName ? { location_name: locationName } : {}),
+                  ...fulfilmentInput(location),
                 };
               }
               return item;
@@ -1081,7 +1123,7 @@ export function CartProvider({
         setIsLoading(false);
       }
     },
-    [epClient, cartId, loadItems, multiLocation, resolveLocationName],
+    [epClient, cartId, loadItems, defaultLineLocation, resolveLocationName, fulfilmentInput],
   );
 
   const addBundleItem = useCallback(
@@ -1102,7 +1144,7 @@ export function CartProvider({
           quantity,
           bundle_configuration: { selected_options: selectedOptions },
         };
-        const bundleLocation = multiLocation ? readLocationCookie() : null;
+        const bundleLocation = defaultLineLocation();
         if (bundleLocation) {
           bundleData.location = bundleLocation;
           const bundleLocationName = await resolveLocationName(bundleLocation);
@@ -1111,6 +1153,7 @@ export function CartProvider({
             ...(bundleLocationName
               ? { location_name: bundleLocationName }
               : {}),
+            ...fulfilmentInput(bundleLocation),
           };
         }
         const res = await manageCarts({
@@ -1131,7 +1174,7 @@ export function CartProvider({
         setIsLoading(false);
       }
     },
-    [epClient, cartId, loadItems, multiLocation, resolveLocationName],
+    [epClient, cartId, loadItems, defaultLineLocation, resolveLocationName, fulfilmentInput],
   );
 
   const removeItem = useCallback(
@@ -1215,6 +1258,9 @@ export function CartProvider({
         }
         if (existing?.locationName && mergedInputs.location_name == null) {
           mergedInputs.location_name = existing.locationName;
+        }
+        if (existing?.fulfilment && mergedInputs.fulfilment == null) {
+          mergedInputs.fulfilment = existing.fulfilment;
         }
         const data: any = {
           type: "cart_item",
@@ -1324,6 +1370,48 @@ export function CartProvider({
       setIsLoading(false);
     }
   }, [epClient, cartId, setPromotionSuggestions]);
+
+  const startNewCartAfterOrder = useCallback(async () => {
+    // A pinned cart (fixedCartId) can't be swapped — just empty it.
+    if (fixedCartId) {
+      await clearCart();
+      return;
+    }
+    if (!epClient || !cartId) return;
+    setIsLoading(true);
+    try {
+      const replaced = await replaceCartAfterOrder(epClient, cartId);
+      if (!replaced) {
+        // Couldn't create a new cart — fall back to emptying the old one.
+        await clearCart();
+        return;
+      }
+      const oldId = cartId;
+      setCartId(replaced.id);
+      setItems([]);
+      setItemCount(0);
+      setCartTotal("");
+      setCartTotalAmount(0);
+      setCartSubtotal("");
+      setCartSubtotalAmount(0);
+      setCartDiscount("");
+      setCartDiscountAmount(0);
+      setCartShipping("");
+      setCartShippingAmount(0);
+      setCartTax("");
+      setCartTaxAmount(0);
+      setAppliedPromoCodes([]);
+      setPromotionSuggestions(null);
+      setAllCarts((prev) => {
+        const kept = prev.filter((c) => c.id !== oldId);
+        return isAuthenticated
+          ? [...kept, toCartSummary(replaced.cart as CartResponse)]
+          : kept;
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [epClient, cartId, fixedCartId, clearCart, isAuthenticated, setPromotionSuggestions]);
 
   const switchCart = useCallback(
     async (newCartId: string) => {
@@ -1566,6 +1654,7 @@ export function CartProvider({
         bulkUpdateItems,
         syncItemLocations,
         clearCart,
+        startNewCartAfterOrder,
         switchCart,
         createCart,
         updateCart,

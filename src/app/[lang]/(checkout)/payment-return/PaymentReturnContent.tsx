@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { AlertCircle, XCircle } from "lucide-react";
 import { confirmPayment, deleteAllCartItems, getOrderTransactions } from "@epcc-sdk/sdks-shopper";
 import { createEpClient } from "@/lib/api/ep-client";
+import { replaceCartAfterOrder } from "@/lib/cart-reset";
 import { Button } from "@/components/ui/Button/Button";
 
 const CART_STORAGE_KEY = "_store_ep_cart";
@@ -28,10 +29,16 @@ export function PaymentReturnContent({ lang }: Props) {
     const payerId = searchParams.get("PayerID");
 
     async function clearStoredCart(client: ReturnType<typeof createEpClient>) {
-      // Bypass CartContext (not yet initialised on this fresh page load) — clear directly.
+      // Bypass CartContext (not yet initialised on this fresh page load):
+      // create a new cart (account-associated via the client's AM token
+      // header), make it active, then delete the entire old cart.
       try {
         const cartId = localStorage.getItem(CART_STORAGE_KEY);
-        if (cartId) {
+        if (!cartId) return;
+        const replaced = await replaceCartAfterOrder(client, cartId);
+        if (!replaced) {
+          // Couldn't create a new cart — empty the old one and drop the id so
+          // a fresh cart is created on next load.
           await deleteAllCartItems({ client, path: { cartID: cartId } });
           localStorage.removeItem(CART_STORAGE_KEY);
         }

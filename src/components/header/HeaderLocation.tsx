@@ -15,8 +15,10 @@ import { readLocationCookie } from "@/lib/inventory-location";
  * (The PDP location selector is page-local and does not affect this.)
  */
 export function HeaderLocation() {
-  const { multiLocation, excludedLocations, defaultLocation } =
+  const { multiLocation: mli, excludedLocations, defaultLocation, fulfilment } =
     useTenantConfig();
+  // Fulfilment mode picks the location on the PDP, so no global location.
+  const multiLocation = mli && !fulfilment.enabled;
   const client = useEpClient();
   const excludedKey = excludedLocations.join(",");
   const [name, setName] = useState<string | null>(null);

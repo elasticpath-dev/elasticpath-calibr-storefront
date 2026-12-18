@@ -28,11 +28,46 @@ export function ProductLocationInventory({
     ) : null;
   }
 
-  const { selected, locations, selectedSlug, select } = inventory;
+  const { selected, locations, selectedSlug, select, fulfilment } = inventory;
   const selectedAvailable = selected?.available ?? 0;
 
   return (
     <div className="space-y-2">
+      {fulfilment && (
+        <div
+          role="radiogroup"
+          aria-label={t("fulfilmentMethod")}
+          className="inline-flex rounded-lg border border-gray-200 p-0.5 text-sm"
+        >
+          {(["delivery", "collection"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={fulfilment.mode === m}
+              disabled={m === "collection" && fulfilment.collectionDisabled}
+              title={
+                m === "collection" && fulfilment.collectionDisabled
+                  ? t("noStoreStock")
+                  : undefined
+              }
+              onClick={() => {
+                fulfilment.setMode(m);
+                setOpen(false);
+              }}
+              className={cn(
+                "px-3 py-1.5 rounded-md font-medium transition-colors",
+                fulfilment.mode === m
+                  ? "bg-brand-primary text-button-text"
+                  : "text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent",
+              )}
+            >
+              {m === "delivery" ? t("homeDelivery") : t("storeCollection")}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
         <span
           className={cn(
@@ -55,7 +90,7 @@ export function ProductLocationInventory({
           )}
         </span>
 
-        {selected && (
+        {selected && !(fulfilment?.mode === "delivery") && (
           <span className="inline-flex items-center gap-1 text-sm text-gray-500">
             <MapPin size={14} className="text-brand-primary" />
             {selected.name}
@@ -69,7 +104,7 @@ export function ProductLocationInventory({
             aria-expanded={open}
             className="inline-flex items-center gap-1 text-sm font-medium text-brand-primary hover:underline"
           >
-            {t("checkOtherLocations")}
+            {fulfilment ? t("chooseStore") : t("checkOtherLocations")}
             <ChevronDown
               size={14}
               className={cn("transition-transform", open && "rotate-180")}

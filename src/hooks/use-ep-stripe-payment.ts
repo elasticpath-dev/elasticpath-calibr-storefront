@@ -37,7 +37,7 @@ export function useEpStripePayment(
   savedAddresses: AccountAddressResponse[] = []
 ) {
   const t = useTranslations("checkout");
-  const { cartId, clearCart, items, syncItemLocations } = useCart();
+  const { cartId, startNewCartAfterOrder, items, syncItemLocations } = useCart();
   const { credentials } = useAuth();
   const { stripeAccountId } = useTenantConfig();
   const router = useRouter();
@@ -272,7 +272,7 @@ export function useEpStripePayment(
 
         setIsRedirecting(true);
         router.push(`/${lang}/order-confirmation/${orderId}`);
-        await clearCart();
+        await startNewCartAfterOrder();
       } catch (err) {
         setError(
           err instanceof Error
@@ -283,7 +283,7 @@ export function useEpStripePayment(
         setIsLoading(false);
       }
     },
-    [cartId, clearCart, items, router, lang, savedAddresses, credentials, t, stripeAccountId, syncItemLocations]
+    [cartId, startNewCartAfterOrder, items, router, lang, savedAddresses, credentials, t, stripeAccountId, syncItemLocations]
   );
 
   return { processPayment, isLoading, isRedirecting, error };

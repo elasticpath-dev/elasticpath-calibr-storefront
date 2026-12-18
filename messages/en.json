@@ -623,6 +623,13 @@
     "outOfStock": "Out of stock",
     "unitsAvailable": "({count} available)",
     "checkOtherLocations": "Check other locations",
+    "fulfilmentMethod": "Delivery method",
+    "homeDelivery": "Home delivery",
+    "storeCollection": "Store collection",
+    "chooseStore": "Choose store",
+    "noStoreStock": "Not available for collection at any store",
+    "addToCartHome": "Add to cart · Home delivery",
+    "addToCartStore": "Add to cart · {store}",
     "unitsAvailableBadge": "{count} available"
   },
   "membership": {

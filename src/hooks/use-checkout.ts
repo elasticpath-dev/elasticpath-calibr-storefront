@@ -41,7 +41,7 @@ export type CheckoutFormData = {
 };
 
 export function useCheckout(lang: string, savedAddresses: AccountAddressResponse[] = []) {
-  const { cartId, clearCart, syncItemLocations } = useCart();
+  const { cartId, startNewCartAfterOrder, syncItemLocations } = useCart();
   const { credentials } = useAuth();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -153,7 +153,7 @@ export function useCheckout(lang: string, savedAddresses: AccountAddressResponse
           throw new Error("Order creation failed — no order ID returned.");
         }
 
-        await clearCart();
+        await startNewCartAfterOrder();
         router.push(`/${lang}/order-confirmation/${orderId}`);
       } catch (err) {
         setError(
@@ -165,7 +165,7 @@ export function useCheckout(lang: string, savedAddresses: AccountAddressResponse
         setIsLoading(false);
       }
     },
-    [cartId, clearCart, router, lang, savedAddresses, credentials, syncItemLocations]
+    [cartId, startNewCartAfterOrder, router, lang, savedAddresses, credentials, syncItemLocations]
   );
 
   return { submitCheckout, isLoading, error };

@@ -34,6 +34,8 @@ type Props = {
    * full-width second row.
    */
   priceSlot?: ReactNode;
+  /** Override the default "Add to cart" label (e.g. fulfilment-specific). */
+  label?: string;
 };
 
 export function QuantityAddToCart({
@@ -46,6 +48,7 @@ export function QuantityAddToCart({
   outOfStock = false,
   location,
   priceSlot,
+  label,
 }: Props) {
   const t = useTranslations("product");
   const [quantity, setQuantity] = useState(1);
@@ -76,7 +79,7 @@ export function QuantityAddToCart({
   }
 
   const disabled = missingPrice || outOfStock;
-  const addToCartLabel = outOfStock ? t("outOfStock") : undefined;
+  const addToCartLabel = outOfStock ? t("outOfStock") : label;
 
   const selector = (
     <QuantitySelector

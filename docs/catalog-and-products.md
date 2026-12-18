@@ -99,6 +99,10 @@ the same fields can come from the remote config per-hostname.
 | `NEXT_PUBLIC_EP_INVENTORIES_MULTI_LOCATION` | `true`/`false` | `false` | Batch stock fetch + out-of-stock gating on cards/PDP; adds the multi-location header to EP calls. |
 | `NEXT_PUBLIC_EP_INVENTORIES_DEFAULT_LOCATION` | slug | `""` | Location used for stock when no location cookie is set. |
 | `NEXT_PUBLIC_EP_INVENTORIES_EXCLUDED_LOCATIONS` | comma-list | `[]` | Locations hidden from the location selector. |
+| `NEXT_PUBLIC_EP_FULFILMENT_ENABLED` | `true`/`false` | `false` | Home delivery vs store collection. Requires `NEXT_PUBLIC_EP_INVENTORIES_MULTI_LOCATION=true`. The PDP shows a Home delivery / Store collection toggle; add-to-cart is made against the matching location, and the header/settings location selector is hidden. |
+| `NEXT_PUBLIC_EP_HOME_DELIVERY_LOCATION` | slug | `""` | The single location whose stock backs home delivery. Also used for product-card stock gating and quick-add. |
+| `NEXT_PUBLIC_EP_STORE_COLLECTION_LOCATIONS` | comma-list | `[]` | Location slugs of the stores available for collection; the shopper picks one on the PDP. |
+| `NEXT_PUBLIC_EP_STORE_COLLECTION_IN_STOCK_ONLY` | `true`/`false` | `false` | List only collection stores that have stock for the product; if none do, the Store collection option is disabled. Cart lines are stamped `custom_inputs.fulfilment` = `delivery` / `collection`. |
 | `NEXT_PUBLIC_EXTENSIONS_EXCLUDED` | comma-list | `[]` | PDP extension groups excluded from display. |
 | `NEXT_PUBLIC_SHOW_BUNDLE_OPTION_IMAGES` | `true`/`false` | `false` | Show each bundle component option's product image in the configurator. |
 | `NEXT_PUBLIC_SHOW_ALTERNATIVE_PRICES` | `true`/`false` | `false` | Show alternative price rows on the PDP. |

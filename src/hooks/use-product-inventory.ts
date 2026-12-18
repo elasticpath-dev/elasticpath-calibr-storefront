@@ -14,7 +14,23 @@ export type LocationInventory = {
   total: number;
 };
 
+export type FulfilmentMode = "delivery" | "collection";
+
 export type ProductInventory = {
+  /** Home delivery / store collection mode. Null unless the tenant enabled
+   * fulfilment. In "delivery" mode the active location is the single home
+   * delivery location; in "collection" mode it is the chosen store. */
+  fulfilment: {
+    mode: FulfilmentMode;
+    setMode: (mode: FulfilmentMode) => void;
+    /** Home delivery location with this product's stock (null if unknown). */
+    home: LocationInventory | null;
+    /** Collection stores with this product's stock (in-stock only when the
+     * tenant's storeCollectionInStockOnly is on). */
+    stores: LocationInventory[];
+    /** Store collection can't be chosen (in-stock-only is on and no store has stock). */
+    collectionDisabled: boolean;
+  } | null;
   /** Multi-location inventory is enabled AND this product has per-location stock. */
   enabled: boolean;
   isLoading: boolean;
@@ -42,8 +58,13 @@ export type ProductInventory = {
 export function useProductInventory(
   productId?: string | null,
 ): ProductInventory {
-  const { multiLocation, excludedLocations, defaultLocation } =
+  const { multiLocation, excludedLocations, defaultLocation, fulfilment } =
     useTenantConfig();
+  const fulfilmentOn = multiLocation && fulfilment.enabled;
+  const homeSlug = fulfilment.homeDeliveryLocation;
+  const storesKey = fulfilment.storeCollectionLocations.join(",");
+  const [modeState, setModeState] = useState<FulfilmentMode>("delivery");
+  const inStockOnly = fulfilment.storeCollectionInStockOnly;
   const client = useEpClient();
   const excludedKey = excludedLocations.join(",");
   const active = multiLocation && !!client && !!productId;
@@ -98,6 +119,13 @@ export function useProductInventory(
           });
         setLocations(combined);
 
+        if (fulfilmentOn) {
+          // Fulfilment mode owns the selection: home delivery by default, the
+          // first in-stock store once the shopper switches to collection.
+          setSelectedSlug(homeSlug || null);
+          return;
+        }
+
         const cookie = readLocationCookie();
         const init =
           (cookie && combined.find((c) => c.slug === cookie)) ||
@@ -112,23 +140,69 @@ export function useProductInventory(
     return () => {
       cancelled = true;
     };
-  }, [active, client, productId, excludedKey, defaultLocation]);
+  }, [active, client, productId, excludedKey, defaultLocation, fulfilmentOn, homeSlug]);
+
+  const home = useMemo(
+    () => (fulfilmentOn ? (locations.find((l) => l.slug === homeSlug) ?? null) : null),
+    [fulfilmentOn, locations, homeSlug],
+  );
+  const stores = useMemo(() => {
+    if (!fulfilmentOn) return [];
+    const wanted = storesKey ? storesKey.split(",") : [];
+    // Keep the configured order.
+    return wanted
+      .map((slug) => locations.find((l) => l.slug === slug))
+      .filter((l): l is LocationInventory => !!l)
+      .filter((l) => !inStockOnly || l.available > 0);
+  }, [fulfilmentOn, locations, storesKey, inStockOnly]);
+  const collectionDisabled = inStockOnly && stores.length === 0;
+  // Can't sit on a disabled collection mode (e.g. after switching variants).
+  const mode: FulfilmentMode = collectionDisabled ? "delivery" : modeState;
+  const setMode = useCallback(
+    (m: FulfilmentMode) => {
+      if (m === "collection" && collectionDisabled) return;
+      setModeState(m);
+    },
+    [collectionDisabled],
+  );
+
+  // In fulfilment mode the shopper-chosen store is tracked separately so
+  // toggling delivery ⇄ collection doesn't lose it.
+  const [storeSlug, setStoreSlug] = useState<string | null>(null);
+  const effectiveStore =
+    stores.find((s) => s.slug === storeSlug) ??
+    stores.find((s) => s.available > 0) ??
+    stores[0] ??
+    null;
+
+  const effectiveSlug = fulfilmentOn
+    ? mode === "delivery"
+      ? (home?.slug ?? null)
+      : (effectiveStore?.slug ?? null)
+    : selectedSlug;
 
   const selected = useMemo(
-    () => locations.find((l) => l.slug === selectedSlug) ?? null,
-    [locations, selectedSlug],
+    () => locations.find((l) => l.slug === effectiveSlug) ?? null,
+    [locations, effectiveSlug],
   );
 
   // Page-local only — deliberately does not write the cookie.
-  const select = useCallback((slug: string) => {
-    setSelectedSlug(slug);
-  }, []);
+  const select = useCallback(
+    (slug: string) => {
+      if (fulfilmentOn) setStoreSlug(slug);
+      else setSelectedSlug(slug);
+    },
+    [fulfilmentOn],
+  );
 
   return {
+    fulfilment: fulfilmentOn && locations.length > 0
+      ? { mode, setMode, home, stores, collectionDisabled }
+      : null,
     enabled: active && locations.length > 0,
     isLoading,
-    locations,
-    selectedSlug,
+    locations: fulfilmentOn ? (mode === "delivery" ? (home ? [home] : []) : stores) : locations,
+    selectedSlug: effectiveSlug,
     selected,
     available: selected ? selected.available : null,
     outOfStock:
