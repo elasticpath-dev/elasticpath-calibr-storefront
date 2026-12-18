@@ -194,6 +194,7 @@
     "poNumberPlaceholder": "PO-12345",
     "poNumberRequired": "PO number is required",
     "billingRequired": "Please select a billing address to continue.",
+    "paymentMethodValidationFailed": "We couldn't apply this payment method to your cart. Please try again or choose another method.",
     "confirmingPayment": "Confirming your payment…",
     "paymentReturnFailed": "Payment could not be confirmed",
     "paymentReturnFailedSubtitle": "Your payment was not completed. Please try again or contact support.",

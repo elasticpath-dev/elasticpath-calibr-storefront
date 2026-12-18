@@ -194,6 +194,7 @@
     "poNumberPlaceholder": "OC-12345",
     "poNumberRequired": "El número de orden de compra es obligatorio",
     "billingRequired": "Por favor selecciona una dirección de facturación para continuar.",
+    "paymentMethodValidationFailed": "No pudimos aplicar este método de pago a tu carrito. Inténtalo de nuevo o elige otro método.",
     "confirmingPayment": "Confirmando tu pago…",
     "paymentReturnFailed": "No se pudo confirmar el pago",
     "paymentReturnFailedSubtitle": "Tu pago no se completó. Por favor intenta de nuevo o contacta al soporte.",

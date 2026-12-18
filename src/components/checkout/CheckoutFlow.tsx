@@ -34,6 +34,9 @@ import { Button } from "@/components/ui/Button/Button";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { usePreferences } from "@/context/PreferencesContext";
+import { toast } from "sonner";
+import { useEpClientOptional } from "@/components/ClientProvider";
+import { setCartPaymentMethod } from "@/lib/api/cart-payment-method";
 import { useTenantConfig } from "@/context/TenantConfigContext";
 import { type CheckoutFormData } from "@/hooks/use-checkout";
 import { useEpStripePayment } from "@/hooks/use-ep-stripe-payment";
@@ -66,7 +69,10 @@ export function CheckoutFlow({
     cartShippingAmount,
     cartTax,
     isInitializing,
+    cartId,
+    refreshCart,
   } = useCart();
+  const epClient = useEpClientOptional();
   const { addresses, addAddress } = useAccountAddresses();
   const { processPayment, isLoading, isRedirecting, error } =
     useEpStripePayment(lang, addresses);
@@ -100,6 +106,7 @@ export function CheckoutFlow({
     cardEnabled,
     codEnabled,
     poEnabled,
+    validateCartOnPaymentMethod,
   } = useTenantConfig();
   const isB2C = shoppingMode === "b2c";
 
@@ -172,6 +179,43 @@ export function CheckoutFlow({
   // Digital-only order, registered shopper: default to their account name/email;
   // unchecking reveals editable contact fields (see the useEffect below).
   const [useAccountContact, setUseAccountContact] = useState(true);
+
+  // Validate cart on payment method: when enabled, tell the platform the chosen
+  // method (once the payment step is visible), then refresh the cart so
+  // payment-dependent discounts show immediately. Place order waits for it.
+  const [isValidatingPayment, setIsValidatingPayment] = useState(false);
+  const [paymentValidationFailed, setPaymentValidationFailed] = useState(false);
+  useEffect(() => {
+    if (!validateCartOnPaymentMethod || step !== "payment") return;
+    if (!epClient || !cartId || !modeHydrated) return;
+    let cancelled = false;
+    setIsValidatingPayment(true);
+    setPaymentValidationFailed(false);
+    setCartPaymentMethod(epClient, cartId, paymentMethod)
+      .then(() => refreshCart())
+      .catch((err) => {
+        if (cancelled) return;
+        setPaymentValidationFailed(true);
+        const detail = (err as { errors?: Array<{ detail?: string }> })
+          ?.errors?.[0]?.detail;
+        toast.error(detail ?? t("paymentMethodValidationFailed"));
+      })
+      .finally(() => {
+        if (!cancelled) setIsValidatingPayment(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    validateCartOnPaymentMethod,
+    step,
+    epClient,
+    cartId,
+    modeHydrated,
+    paymentMethod,
+    refreshCart,
+    t,
+  ]);
 
   const isPlacingOrder =
     isLoading ||
@@ -890,7 +934,11 @@ export function CheckoutFlow({
               fullWidth
               onClick={handlePlaceOrder}
               isLoading={isPlacingOrder}
-              disabled={isPlacingOrder}
+              disabled={
+                isPlacingOrder ||
+                (validateCartOnPaymentMethod &&
+                  (isValidatingPayment || paymentValidationFailed))
+              }
               leftIcon={!isPlacingOrder ? <Lock size={16} /> : undefined}
             >
               {isPlacingOrder ? t("placingOrder") : t("placeOrder")}

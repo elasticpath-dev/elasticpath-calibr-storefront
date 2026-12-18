@@ -153,6 +153,12 @@ export type TenantConfig = {
      * input). Applying it POSTs to the /v2/booking endpoint via /api/booking.
      * Disabled by default. From NEXT_PUBLIC_BOOKING_REF_ENABLED. */
     bookingRefEnabled: boolean;
+    /** Validate the cart against the chosen payment method at checkout: when
+     * on, selecting a payment method calls
+     * PUT /v2/carts/:cartId/payment-method/:paymentId and then refreshes the
+     * cart (so payment-dependent promotions/pricing recalculate). Disabled by
+     * default. From NEXT_PUBLIC_VALIDATE_CART_ON_PAYMENT_METHOD. */
+    validateCartOnPaymentMethod: boolean;
     /** Enable Point Management (manager-only account area + header balance, all
      * backed by the point-managements Custom API). No calls/UI when off.
      * Disabled by default. From NEXT_PUBLIC_POINT_MANAGEMENT_ENABLED. */
@@ -307,6 +313,8 @@ export type ClientTenantConfig = {
   marketingMode: boolean;
   /** Show the booking-reference input on the cart — see features.bookingRefEnabled. */
   bookingRefEnabled: boolean;
+  /** See features.validateCartOnPaymentMethod. */
+  validateCartOnPaymentMethod: boolean;
   /** Enable Point Management — see features.pointManagementEnabled. */
   pointManagementEnabled: boolean;
   /** Hide (vs disable) Add to Cart when there's no price — see features.hideAddToCartWhenNoPrice. */
@@ -378,6 +386,9 @@ export function toClientTenantConfig(config: TenantConfig): ClientTenantConfig {
     },
     marketingMode: config.features.marketingMode,
     bookingRefEnabled: config.features.bookingRefEnabled,
+    // `?? false`: tolerate a config cached (24h) by an older deploy.
+    validateCartOnPaymentMethod:
+      config.features.validateCartOnPaymentMethod ?? false,
     pointManagementEnabled: config.features.pointManagementEnabled,
     hideAddToCartWhenNoPrice: config.features.hideAddToCartWhenNoPrice,
     loginToSeePrice: config.features.loginToSeePrice,
@@ -627,6 +638,8 @@ export function buildTenantConfigFromEnv(): TenantConfig {
         e.NEXT_PUBLIC_SHOW_ALTERNATIVE_PRICES === "true",
       bulkOrderEnabled: e.NEXT_PUBLIC_BULK_ORDER_ENABLED === "true",
       bookingRefEnabled: e.NEXT_PUBLIC_BOOKING_REF_ENABLED === "true",
+      validateCartOnPaymentMethod:
+        e.NEXT_PUBLIC_VALIDATE_CART_ON_PAYMENT_METHOD === "true",
       pointManagementEnabled:
         e.NEXT_PUBLIC_POINT_MANAGEMENT_ENABLED === "true",
       hideAddToCartWhenNoPrice:
@@ -844,6 +857,9 @@ function normalizeTenantConfig(raw: Record<string, unknown>): TenantConfig {
         r.features?.bulkOrderEnabled ?? defaults.features.bulkOrderEnabled,
       bookingRefEnabled:
         r.features?.bookingRefEnabled ?? defaults.features.bookingRefEnabled,
+      validateCartOnPaymentMethod:
+        r.features?.validateCartOnPaymentMethod ??
+        defaults.features.validateCartOnPaymentMethod,
       pointManagementEnabled:
         r.features?.pointManagementEnabled ??
         defaults.features.pointManagementEnabled,

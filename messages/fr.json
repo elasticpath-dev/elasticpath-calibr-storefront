@@ -194,6 +194,7 @@
     "poNumberPlaceholder": "BC-12345",
     "poNumberRequired": "Le numéro de bon de commande est obligatoire",
     "billingRequired": "Veuillez sélectionner une adresse de facturation pour continuer.",
+    "paymentMethodValidationFailed": "Impossible d'appliquer ce mode de paiement à votre panier. Réessayez ou choisissez un autre mode.",
     "confirmingPayment": "Confirmation de votre paiement…",
     "paymentReturnFailed": "Le paiement n'a pas pu être confirmé",
     "paymentReturnFailedSubtitle": "Votre paiement n'a pas abouti. Veuillez réessayer ou contacter le support.",
