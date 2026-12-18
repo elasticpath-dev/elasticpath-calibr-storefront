@@ -313,6 +313,9 @@ export function ShippingGroupManager({ onReadyChange, onShippingCostChange, onLo
           data: {
             type: "shipping_group",
             shipping_type: method,
+            // Charge the selected method's price on the group (minor units) so
+            // the cart's shipping total reflects it.
+            shipping_price: { base: shippingMethods[method]?.shipping_cost ?? 0 },
             address: {
               first_name: addr.first_name, last_name: addr.last_name,
               phone_number: addr.phone_number ?? "", company_name: addr.company_name ?? "",
