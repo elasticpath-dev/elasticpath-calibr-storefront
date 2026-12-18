@@ -13,12 +13,30 @@ let cache: Promise<Location[]> | null = null;
 
 export function fetchLocations(client: Client): Promise<Location[]> {
   if (!cache) {
-    cache = listLocations({ client })
-      .then((res) => (res?.data?.data ?? []) as Location[])
-      .catch(() => {
-        cache = null;
-        return [];
-      });
+    cache = fetchAllLocations(client).catch(() => {
+      cache = null;
+      return [];
+    });
   }
   return cache;
+}
+
+const PAGE_SIZE = 100; // API maximum
+const MAX_PAGES = 100; // safety stop (10,000 = the API's offset ceiling)
+
+/** The locations endpoint is paginated (default page length is small, e.g. 25),
+ * so walk every page — otherwise most stores silently never appear. */
+async function fetchAllLocations(client: Client): Promise<Location[]> {
+  const all: Location[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const res = await listLocations({
+      client,
+      query: { "page[limit]": PAGE_SIZE, "page[offset]": page * PAGE_SIZE },
+    });
+    if (res?.error) throw res.error;
+    const batch = (res?.data?.data ?? []) as Location[];
+    all.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return all;
 }
