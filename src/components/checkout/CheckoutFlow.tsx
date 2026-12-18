@@ -243,6 +243,14 @@ export function CheckoutFlow({
     isPayPalLoading ||
     isStripeConfirming;
 
+  // Lock payment-method validation as soon as ANY payment path starts
+  // processing (button, Enter in the PO form, Stripe/PayPal, redirects) — not
+  // just handlePlaceOrder. The cart is replaced right after the order, and the
+  // new cart id must not trigger another /payment-method call.
+  useEffect(() => {
+    if (isPlacingOrder || isRedirecting) orderStartedRef.current = true;
+  }, [isPlacingOrder, isRedirecting]);
+
   const {
     register,
     handleSubmit,
