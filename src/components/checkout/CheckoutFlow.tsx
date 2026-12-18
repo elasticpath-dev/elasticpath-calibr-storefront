@@ -187,20 +187,44 @@ export function CheckoutFlow({
   // payment-dependent discounts show immediately. Place order waits for it.
   const [isValidatingPayment, setIsValidatingPayment] = useState(false);
   const [paymentValidationFailed, setPaymentValidationFailed] = useState(false);
+  // Once Place order is clicked the cart is on its way out (cleared / replaced
+  // after the order), so never call the endpoint again — not for the new cart
+  // id, nor because a callback identity changed. Re-armed only when the
+  // shopper picks a payment method again (selectPaymentMethod).
+  const orderStartedRef = useRef(false);
+  // `${cartId}:${method}` of the last call, so an unchanged cart + method is
+  // never validated twice (re-renders, refreshCart identity changes, etc.).
+  const lastValidatedKeyRef = useRef<string | null>(null);
+  const refreshCartRef = useRef(refreshCart);
+  refreshCartRef.current = refreshCart;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const validationKey = cartId ? `${cartId}:${paymentMethod}` : null;
+
+  function selectPaymentMethod(m: PaymentMethod) {
+    orderStartedRef.current = false;
+    setPaymentMethod(m);
+  }
+
   useEffect(() => {
     if (!validateCartOnPaymentMethod || step !== "payment") return;
-    if (!epClient || !cartId || !modeHydrated) return;
+    if (!epClient || !cartId || !modeHydrated || !validationKey) return;
+    if (orderStartedRef.current) return;
+    if (lastValidatedKeyRef.current === validationKey) return;
+    lastValidatedKeyRef.current = validationKey;
     let cancelled = false;
     setIsValidatingPayment(true);
     setPaymentValidationFailed(false);
     setCartPaymentMethod(epClient, cartId, paymentMethod)
-      .then(() => refreshCart())
+      .then(() => refreshCartRef.current())
       .catch((err) => {
         if (cancelled) return;
+        // Allow a retry (e.g. re-selecting the method) after a failure.
+        lastValidatedKeyRef.current = null;
         setPaymentValidationFailed(true);
         const detail = (err as { errors?: Array<{ detail?: string }> })
           ?.errors?.[0]?.detail;
-        toast.error(detail ?? t("paymentMethodValidationFailed"));
+        toast.error(detail ?? tRef.current("paymentMethodValidationFailed"));
       })
       .finally(() => {
         if (!cancelled) setIsValidatingPayment(false);
@@ -208,16 +232,9 @@ export function CheckoutFlow({
     return () => {
       cancelled = true;
     };
-  }, [
-    validateCartOnPaymentMethod,
-    step,
-    epClient,
-    cartId,
-    modeHydrated,
-    paymentMethod,
-    refreshCart,
-    t,
-  ]);
+    // cartId / paymentMethod are covered by validationKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [validateCartOnPaymentMethod, step, epClient, modeHydrated, validationKey]);
 
   const isPlacingOrder =
     isLoading ||
@@ -463,6 +480,7 @@ export function CheckoutFlow({
   }
 
   function handlePlaceOrder() {
+    orderStartedRef.current = true;
     if (billingAddress === undefined) {
       setBillingError(t("billingRequired"));
       return;
@@ -737,7 +755,7 @@ export function CheckoutFlow({
                 <div>
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod("card")}
+                    onClick={() => selectPaymentMethod("card")}
                     className="w-full flex items-center gap-3 px-5 py-4 hover:bg-gray-50 transition-colors text-left"
                   >
                     <span
@@ -798,7 +816,7 @@ export function CheckoutFlow({
                 <div>
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod("po")}
+                    onClick={() => selectPaymentMethod("po")}
                     className="w-full flex items-center gap-3 px-5 py-4 hover:bg-gray-50 transition-colors text-left"
                   >
                     <span
@@ -847,7 +865,7 @@ export function CheckoutFlow({
                 <div>
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod("cod")}
+                    onClick={() => selectPaymentMethod("cod")}
                     className="w-full flex items-center gap-3 px-5 py-4 hover:bg-gray-50 transition-colors text-left"
                   >
                     <span
@@ -889,7 +907,7 @@ export function CheckoutFlow({
                 <div>
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod("paypal")}
+                    onClick={() => selectPaymentMethod("paypal")}
                     className="w-full flex items-center gap-3 px-5 py-4 hover:bg-gray-50 transition-colors text-left"
                   >
                     <span
