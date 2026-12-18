@@ -295,10 +295,14 @@ export function CheckoutFlow({
   // EP's paymentSetup creates the PaymentIntent when the order is placed.
   const hasSubscription = items.some((i) => i.isSubscription);
 
-  // Digital-only carts (B2C) skip delivery address collection entirely —
-  // the order is placed with a blank shipping_address.
+  // Carts that need no delivery (B2C) skip delivery address collection
+  // entirely — only the contact form is shown and the order is placed with a
+  // blank shipping_address. That's the case for digital-only carts and for
+  // carts where every line is store collection (nothing is shipped).
   const allDigital = items.length > 0 && items.every((i) => i.isDigital);
-  const isDigitalOrder = isB2C && allDigital;
+  const allCollection =
+    items.length > 0 && items.every((i) => i.fulfilment === "collection");
+  const isDigitalOrder = isB2C && (allDigital || allCollection);
 
   useEffect(() => {
     if (isDigitalOrder) {
@@ -737,7 +741,7 @@ export function CheckoutFlow({
             </h2>
             <BillingAddressSection
               addresses={addresses}
-              requireOwnAddress={isB2C ? allDigital : shippingGroups.length > 0}
+              requireOwnAddress={isB2C ? allDigital || allCollection : shippingGroups.length > 0}
               addAddress={addAddress}
               onAddressChange={(addr) => {
                 setBillingAddress(addr);
